@@ -56,7 +56,7 @@ src/main/index.js     registers the Extensions menu, the tab and the docked pane
 src/ui/               tab and pane entry points; inject styles, read Studio Pro's theme, mount the toolbox
 src/toolbox/          the toolbox itself: app shell, UI helpers, tools/ and testable lib/
 dev/                  standalone page for working on the toolbox in a browser
-build.mjs             esbuild build; copies the manifest and libxml2 (xmllint-wasm) next to the bundle
+build.mjs             esbuild build; copies the manifest and bundles libxml2 (xmllint-wasm) into its own chunk
 tests/                node unit tests and the browser smoke test
 ```
 

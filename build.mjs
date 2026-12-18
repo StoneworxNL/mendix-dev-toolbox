@@ -6,7 +6,7 @@
 //   node build.mjs --sourcemap           include source maps (always on with --watch and --serve)
 // MENDIX_APP_DIR works as an alternative to --app.
 import * as esbuild from 'esbuild';
-import { cp, mkdir, rm, copyFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, rm, copyFile, readFile, writeFile } from 'node:fs/promises';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { bundledLicenses, thirdPartyNotice } from './licenses.mjs';
@@ -36,15 +36,28 @@ const common = {
   metafile: !dev,
   // Provided by Studio Pro at runtime.
   external: ['@mendix/component-framework', '@mendix/model-access-sdk', '@mendix/model-access-registry'],
-  loader: { '.css': 'text' },
+  loader: { '.css': 'text', '.wasm': 'binary' },
 };
 
-// libxml2 (xmllint-wasm) spawns a module worker and fetches its .wasm relative to itself, so it ships unbundled.
-async function copyXmllint(dir) {
-  const src = 'node_modules/xmllint-wasm';
-  await mkdir(join(dir, 'xmllint'), { recursive: true });
-  for (const f of ['index-browser.mjs', 'xmllint-browser.mjs', 'xmllint.wasm', 'COPYING']) await copyFile(join(src, f), join(dir, 'xmllint', f));
-}
+// libxml2 (xmllint-wasm) normally runs in a module worker started from xmllint-browser.mjs, which
+// fetches xmllint.wasm next to itself. Studio Pro 11.12 fails to load that .mjs module and blocks
+// workers, so src/toolbox/lib/xmllint.js runs it on the page instead and this plugin bundles both:
+//   xmllint-wasm/runtime      the Emscripten module of xmllint-browser.mjs, without its worker code
+//   xmllint-wasm/xmllint.wasm the WebAssembly binary, as a Uint8Array
+const xmllint = {
+  name: 'xmllint',
+  setup(build) {
+    const dir = resolve('node_modules/xmllint-wasm');
+    build.onResolve({ filter: /^xmllint-wasm\/runtime$/ }, () => ({ path: join(dir, 'xmllint-browser.mjs') }));
+    build.onLoad({ filter: /xmllint-wasm[\\/]xmllint-browser\.mjs$/ }, async (a) => {
+      const source = await readFile(a.path, 'utf8');
+      const end = source.indexOf(';(function initWorker()');
+      if (end < 0) throw new Error('xmllint-browser.mjs changed: its worker code was not found');
+      return { contents: `${source.slice(0, end)}\nexport default Module;\n`, loader: 'js', resolveDir: dir };
+    });
+    build.onResolve({ filter: /^xmllint-wasm\/xmllint\.wasm$/ }, () => ({ path: join(dir, 'xmllint.wasm') }));
+  },
+};
 
 const extensionFiles = {
   name: 'extension-files',
@@ -52,7 +65,6 @@ const extensionFiles = {
     build.onEnd(async (result) => {
       if (result.errors.length) return;
       await copyFile('src/manifest.json', join(outDir, 'manifest.json'));
-      await copyXmllint(outDir);
       // The licence notices of every bundled package, found through the metafile.
       if (!dev) {
         try {
@@ -82,8 +94,7 @@ if (flag('serve')) {
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
   await copyFile('dev/index.html', join(dir, 'index.html'));
-  await copyXmllint(dir);
-  const ctx = await esbuild.context({ ...common, outdir: dir, entryPoints: { standalone: 'dev/standalone.js' } });
+  const ctx = await esbuild.context({ ...common, outdir: dir, entryPoints: { standalone: 'dev/standalone.js' }, plugins: [xmllint] });
   await ctx.watch();
   const port = Number(option('serve')) || 5299;
   await ctx.serve({ servedir: dir, port, host: 'localhost' });
@@ -94,7 +105,7 @@ if (flag('serve')) {
     ...common,
     outdir: outDir,
     entryPoints: { main: 'src/main/index.js', tab: 'src/ui/tab.js', pane: 'src/ui/pane.js' },
-    plugins: [extensionFiles],
+    plugins: [xmllint, extensionFiles],
   });
   if (flag('watch')) await ctx.watch();
   else { await ctx.rebuild(); await ctx.dispose(); }

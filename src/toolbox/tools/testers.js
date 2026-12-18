@@ -124,11 +124,10 @@ const xpath = {
   },
 };
 
-// libxml2 compiled to WebAssembly. It ships as static files next to the bundle (see build.mjs),
-// because it starts its own module worker and loads the .wasm relative to itself.
+// libxml2 compiled to WebAssembly, in its own chunk that loads the first time a schema is checked.
 let xmllint;
 async function validateXsd(xml, xsd) {
-  xmllint ??= import(/* @vite-ignore */ new URL('./xmllint/index-browser.mjs', import.meta.url).href);
+  xmllint ??= import('../lib/xmllint.js');
   const { validateXML } = await xmllint;
   try {
     return await validateXML({ xml: [{ fileName: 'document.xml', contents: xml }], schema: [{ fileName: 'schema.xsd', contents: xsd }] });

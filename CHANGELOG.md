@@ -18,6 +18,8 @@
 - UTC date tokens (`[%BeginOfCurrentMonthUTC%]` and others) were an hour off when the local offset had changed since the start of the period.
 - The naming check says which document kinds it could not read instead of reporting them as fine.
 - The image tools release thumbnails and previews they no longer show.
+- The XML / XSD validator works in Studio Pro: libxml2 is now bundled into the extension and runs without a worker, because Studio Pro failed to load its separate `.mjs` module and blocks workers.
+- Dates in the Date & timestamp (Readable, Relative), Cron parser (next runs), JWT and certificate tools are always in English instead of following the Windows locale.
 
 ## 0.2.0
 

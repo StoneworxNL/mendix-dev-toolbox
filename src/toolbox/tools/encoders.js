@@ -4,6 +4,7 @@ import { utf8Encode, utf8Decode, bytesToBase64, base64ToBytes, bytesToHex, htmlE
 import { decodeJwt, signJwt, verifyJwt, CLAIMS } from '../lib/jwt.js';
 import { pemToDer, decodeCertificate } from '../lib/asn1.js';
 import { parseJson } from '../lib/json.js';
+import { LOCALE } from '../lib/locale.js';
 
 const C = 'Encoders & decoders';
 const direction = (persist = 'dir') => select({ encode: 'Encode', decode: 'Decode' }, { persist, label: 'Direction' });
@@ -112,7 +113,7 @@ const html = {
   },
 };
 
-const fmtClaim = (k, v) => (['exp', 'nbf', 'iat', 'auth_time'].includes(k) && typeof v === 'number' ? `${v}  (${new Date(v * 1000).toLocaleString()})` : typeof v === 'object' ? JSON.stringify(v) : String(v));
+const fmtClaim = (k, v) => (['exp', 'nbf', 'iat', 'auth_time'].includes(k) && typeof v === 'number' ? `${v}  (${new Date(v * 1000).toLocaleString(LOCALE)})` : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 const jwt = {
   id: 'jwt', name: 'JWT', category: C, icon: 'key',
@@ -146,9 +147,9 @@ const jwt = {
       payload.value = JSON.stringify(d.payload, null, 2);
       const now = Date.now() / 1000;
       const p = d.payload;
-      if (p.exp && p.exp < now) stat.error(`Expired ${new Date(p.exp * 1000).toLocaleString()}.`);
-      else if (p.nbf && p.nbf > now) stat.error(`Not valid before ${new Date(p.nbf * 1000).toLocaleString()}.`);
-      else if (p.exp) stat.ok(`Valid until ${new Date(p.exp * 1000).toLocaleString()}.`);
+      if (p.exp && p.exp < now) stat.error(`Expired ${new Date(p.exp * 1000).toLocaleString(LOCALE)}.`);
+      else if (p.nbf && p.nbf > now) stat.error(`Not valid before ${new Date(p.nbf * 1000).toLocaleString(LOCALE)}.`);
+      else if (p.exp) stat.ok(`Valid until ${new Date(p.exp * 1000).toLocaleString(LOCALE)}.`);
       claims.append(card('Claims', kv(Object.entries(p).map(([k, v]) => [CLAIMS[k] ? `${CLAIMS[k]} (${k})` : k, fmtClaim(k, v)]))));
       if (key.value) {
         try { (await verifyJwt(token.value, key.value, { secretIsBase64: b64.checked })) ? sig.ok('Signature verified.') : sig.error('Invalid signature.'); } catch (e) { sig.error(e); }
@@ -234,8 +235,8 @@ const certificate = {
       if (!src.value.trim()) return;
       const c = await decodeCertificate(pemToDer(src.value));
       const name = (parts) => parts.map(([k, v]) => `${k}=${v}`).join(', ');
-      if (c.expired) stat.error(`Expired on ${c.notAfter.toLocaleString()}.`);
-      else stat.ok(`Valid until ${c.notAfter.toLocaleString()} (${Math.ceil((c.notAfter - Date.now()) / 86400000)} days left).`);
+      if (c.expired) stat.error(`Expired on ${c.notAfter.toLocaleString(LOCALE)}.`);
+      else stat.ok(`Valid until ${c.notAfter.toLocaleString(LOCALE)} (${Math.ceil((c.notAfter - Date.now()) / 86400000)} days left).`);
       results.append(
         card('Certificate', kv([['Subject', name(c.subject)], ['Issuer', c.selfSigned ? `${name(c.issuer)} (self-signed)` : name(c.issuer)], ['Valid from', c.notBefore?.toISOString()], ['Valid to', c.notAfter?.toISOString()], ['Serial number', c.serial], ['Version', `v${c.version}`], ['Signature algorithm', c.signatureAlgorithm], ['Public key', c.publicKey], ['SHA-1 fingerprint', c.sha1], ['SHA-256 fingerprint', c.sha256]])),
         c.extensions.length ? card('Extensions', kv(c.extensions.map((e) => [`${e.name}${e.critical ? ' (critical)' : ''}`, e.value]))) : null,

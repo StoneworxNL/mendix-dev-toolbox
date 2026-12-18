@@ -4,6 +4,7 @@ import { h, clear, textArea, select, checkbox, input, number, field, options, sp
 import { jsonToRows, toDelimited, toMarkdown, parseDelimited, cellText } from '../lib/table.js';
 import { BASES, parseBigInt, formatBigInt, twosComplement } from '../lib/numbers.js';
 import { nextOccurrences, parseCron } from '../lib/cron.js';
+import { LOCALE } from '../lib/locale.js';
 import { isRawNumber, parseJson, exactInteger, unsafeIntegers, LOSSLESS, ExactInteger } from '../lib/json.js';
 
 const C = 'Converters';
@@ -171,7 +172,7 @@ function parseDateInput(text, kind) {
 function relative(d) {
   const diff = (d.getTime() - Date.now()) / 1000;
   const units = [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]];
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
   for (const [u, s] of units) if (Math.abs(diff) >= s || u === 'second') return rtf.format(Math.round(diff / s), u);
 }
 
@@ -208,7 +209,7 @@ const dateTime = {
       results.append(kv([
         ['ISO 8601 (UTC)', d.toISOString()],
         [`ISO 8601 (${tz.value})`, `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}${offset}`],
-        ['Readable', new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'long', timeZone: tz.value }).format(d)],
+        ['Readable', new Intl.DateTimeFormat(LOCALE, { dateStyle: 'full', timeStyle: 'long', timeZone: tz.value }).format(d)],
         ['RFC 7231 (HTTP)', d.toUTCString()],
         ['Unix seconds', String(Math.floor(ms / 1000))],
         ['Unix milliseconds', String(ms)],
@@ -241,7 +242,7 @@ const cron = {
       let text = '';
       try { text = cronstrue.toString(src.value, { use24HourTimeFormat: true, verbose: true }); } catch { text = '(no description available)'; }
       const runs = nextOccurrences(src.value, Number(count.value) || 10);
-      const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const fmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
       results.append(card('Meaning', h('p', { class: 'lead' }, text)), card(`Next ${runs.length} runs (local time)`, h('ol', { class: 'runs mono' }, runs.map((d) => h('li', {}, fmt.format(d))))));
     }, stat);
     return run;
